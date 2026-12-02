@@ -228,6 +228,7 @@ for response formats and other ASR models.
 | `prompt` | string | unset | Optional text used as Whisper prev-context conditioning |
 | `response_format` | string | `json` | `json`, `verbose_json`, raw `text`, `srt`, or `vtt` |
 | `temperature` | float | `0.0` | Sampling temperature; defaults to greedy decoding. A negative value returns HTTP 422 |
+| `repetition_penalty` | float | `1.0` | Above 1, makes tokens already in the transcript less likely; above 0, at most 2 |
 | `beam_width` | int | `1` | Beam search width, 1 to 16; above 1 the response carries the N-best (see [Beam Search](#beam-search)) |
 | `beam_search_diversity_rate` | float | `0.0` | Ranking-only diversity bonus for beam search |
 
@@ -266,6 +267,8 @@ curl -X POST http://localhost:8000/v1/audio/transcriptions \
 `cum_logprob` is the hypothesis's raw cumulative log-probability and `score` is `cum_logprob` divided by the number of generated tokens, which is the order of the list. Selection and stopping follow Hugging Face `generate` with `num_beams`, `length_penalty=1.0` and `early_stopping=False`, and every beam gets Whisper's suppress, begin-suppress and timestamp rules before selection. `beam_search_diversity_rate` adds `rate * (rank_within_parent % beam_width)` to each candidate's ranking, as TensorRT-LLM does; the returned log-probabilities stay raw.
 
 Greedy and beam requests share one server and one decode step. While a beam request is decoding, its decode steps run without the async-decode lookahead, as timestamped requests do.
+
+`repetition_penalty` reaches beam requests the way TensorRT-LLM's beam search and Hugging Face `generate` apply it: after the log-softmax, the log-probability of a token already in a beam's sequence, decoder prompt included, is multiplied by the penalty, and the other tokens' log-probabilities are left as they are. Greedy requests use SGLang's penalty, which scales the logits before the softmax and counts generated tokens only.
 
 Beam search returns final transcripts only. These requests return HTTP 400 with `beam_width` above 1: `stream=true`, `temperature` above 0, audio long enough to be split into chunks, `/v1/audio/translations`, and servers running speculative decoding. A `beam_width` above 16 also returns 400. `json` and `verbose_json` carry `sglext.n_best`; `srt`, `vtt` and `text` are plain text and return the best hypothesis only.
 

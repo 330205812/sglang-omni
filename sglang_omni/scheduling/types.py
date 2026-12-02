@@ -123,6 +123,9 @@ class BeamLogitRules(Protocol):
 class BeamSearchSettings:
     beam_width: int
     diversity_rate: float
+    # The beam repetition penalty of TensorRT-LLM and Hugging Face when not 1; it counts each beam's decoder prompt, prompt_token_ids, as well as its generated tokens.
+    repetition_penalty: float = 1.0
+    prompt_token_ids: tuple[int, ...] = ()
     logit_rules: BeamLogitRules | None
 
 

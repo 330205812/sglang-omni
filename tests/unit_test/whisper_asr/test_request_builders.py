@@ -554,6 +554,19 @@ def test_request_builder_pre_lm_cache_hit_skips_mel(monkeypatch) -> None:
             "beam_search_diversity_rate must be a number, got 'wide'",
         ),
         ({"beam_width": 5, "temperature": 0.7}, "needs temperature 0"),
+        ({"repetition_penalty": 0}, r"repetition_penalty must be in \(0, 2\], got 0"),
+        (
+            {"repetition_penalty": 2.5},
+            r"repetition_penalty must be in \(0, 2\], got 2.5",
+        ),
+        (
+            {"repetition_penalty": True},
+            r"repetition_penalty must be in \(0, 2\], got True",
+        ),
+        (
+            {"repetition_penalty": "high"},
+            r"repetition_penalty must be in \(0, 2\], got 'high'",
+        ),
         ({"beam_width": 5, "detect_language": True}, "detect_language"),
         ({"beam_width": 5, "stream": True}, "final transcripts only"),
     ],
@@ -565,6 +578,18 @@ def test_request_builder_rejects_beam_options_it_cannot_honor(
         build(monkeypatch, params)
 
     assert generation_error_status_code(raised.value) == 400
+
+
+def test_repetition_penalty_reaches_greedy_and_beam_requests(monkeypatch) -> None:
+    """Greedy requests take it through SGLang's sampler; beam requests through their group, with the decoder prompt it also counts."""
+    greedy = build(monkeypatch, {"repetition_penalty": 1.2})
+    beam = build(monkeypatch, {"repetition_penalty": 1.2, "beam_width": 5})
+    unset = build(monkeypatch, {"beam_width": 5})
+
+    assert greedy.req.sampling_params.repetition_penalty == 1.2
+    assert beam.beam_search.repetition_penalty == 1.2
+    assert beam.beam_search.prompt_token_ids == tuple(beam.prompt_token_ids)
+    assert unset.beam_search.repetition_penalty == 1.0
 
 
 def test_beam_request_carries_whisper_rules_for_its_beams(monkeypatch) -> None:
